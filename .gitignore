@@ -1,0 +1,41 @@
+# 本地 IDE 配置和项目文件
+.vscode/
+.vs/
+.idea/
+*.sln
+*.vcxproj
+*.vcxproj.*
+*.user
+*.suo
+*.code-workspace
+
+# 生成目录
+build/
+Debug/
+Release/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+
+# 编译、链接和调试产物
+*.o
+*.obj
+*.d
+*.ilk
+*.pdb
+*.exe
+*.dll
+*.so
+*.so.*
+*.a
+*.lib
+*.out
+*.pch
+*.gch
+
+# 本地工程压缩包和临时输出
+*.zip
+*.7z
+*.rar
+*.log
+*.tmp

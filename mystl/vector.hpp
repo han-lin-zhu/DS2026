@@ -1,5 +1,5 @@
-#ifndef MY_STL_VECTOR_HPP
-#define MY_STL_VECTOR_HPP
+#ifndef MY_STL_vc_HPP
+#define MY_STL_vc_HPP
 
 #include <cstddef>
 #include <initializer_list>
@@ -13,7 +13,7 @@ namespace my_stl {
 
 // T：元素类型。使用 new T[] 管理底层数组，要求 T 支持默认构造。
 template <typename T>
-class vector {
+class vc {
 public:
     using value_type = T;
     using size_type = std::size_t;
@@ -36,45 +36,45 @@ public:
     // args：转发给元素构造函数的参数包。
 
     // 构造、析构与赋值1
-    vector() = default;
-    explicit vector(size_type count)
+    vc() = default;
+    explicit vc(size_type count)
         : data_(count == 0 ? nullptr : new value_type[count]()),
           size_(count), capacity_(count) {}
 
-    vector(size_type count, const value_type& value) : vector(count) {
+    vc(size_type count, const value_type& value) : vc(count) {
         for (size_type i = 0; i < count; ++i) {
             data_[i] = value;
         }
     }
-    vector(const vector& other) : vector(other.size_) {
+    vc(const vc& other) : vc(other.size_) {
         for (size_type i = 0; i < size_; ++i) {
             data_[i] = other.data_[i];
         }
     }
 
-    vector(vector&& other) noexcept;
+    //vc(vc&& other) noexcept;
 
-    vector(std::initializer_list<value_type> init) : vector(init.size()) {
+    vc(std::initializer_list<value_type> init) : vc(init.size()) {
         size_type i = 0;
         for (const auto& value : init) {
             data_[i++] = value;
         }
     }
 
-    ~vector() { delete[] data_; }
+    ~vc() { delete[] data_; }
 
-    vector& operator=(const vector& other) {
+    vc& operator=(const vc& other) {
         if (this != &other) {
-            vector copy(other);
+            vc copy(other);
             swap(copy);
         }
         return *this;
     }
 
-    // vector& operator=(vector&& other) noexcept;
+    // vc& operator=(vc&& other) noexcept;
 
-    vector& operator=(std::initializer_list<value_type> init) {
-        vector copy(init);
+    vc& operator=(std::initializer_list<value_type> init) {
+        vc copy(init);
         swap(copy);
         return *this;
     }
@@ -165,9 +165,11 @@ public:
         push_back(value_type(std::forward<Args>(args)...));
         return data_[size_ - 1];
     }
-    void pop_back(){
-        data_[size_-1]=0;
+    value_type pop_back(){
+        value_type res = data_[size_-1];
+        data_[size_-1] = value_type{};
         size_--;
+        return res;
     }
     void resize(size_type count) {
         if (count > max_size()) {
@@ -195,7 +197,7 @@ public:
         }
         size_ = count;
     }
-    void swap(vector& other) noexcept{
+    void swap(vc& other) noexcept{
         pointer old_data = data_;
         data_ = other.data_;
         other.data_ = old_data;
@@ -260,7 +262,7 @@ public:
     }
     //iterator erase(const_iterator first, const_iterator last);
 
-    static void sort(vector<T>& lhs);
+    static void sort(vc<T>& lhs);
 
 private:
     pointer data_ = nullptr;   // 指向 new[] 创建的数组，由 delete[] 释放
@@ -269,10 +271,8 @@ private:
     static void sort_down(pointer data,size_type root,size_type size);
 };
 
-// 非成员运算符与交换函数
-// lhs、rhs：左侧与右侧容器；交换函数中表示参与交换的两个容器。
 template <typename T>
-void vector<T>::sort_down(pointer data,size_type root,size_type size){
+void vc<T>::sort_down(pointer data,size_type root,size_type size){
     while(root < (size>>1)){
         size_type child = (root<<1)+1;
         if(child + 1 < size && data[child]<data[child+1]){
@@ -287,7 +287,7 @@ void vector<T>::sort_down(pointer data,size_type root,size_type size){
     }
 }
 template <typename T> 
-void vector<T>::sort(vector<T>& lhs){
+void vc<T>::sort(vc<T>& lhs){
     for(size_type i = (lhs.size_>>1); i > 0; --i){
         sort_down(lhs.data_, i - 1, lhs.size_);
     }
@@ -297,10 +297,10 @@ void vector<T>::sort(vector<T>& lhs){
     }
 }
 template <typename T>
-bool operator==(const vector<T>& lhs, const vector<T>& rhs);
+bool operator==(const vc<T>& lhs, const vc<T>& rhs);
 
 template <typename T>
-bool operator!=(const vector<T>& lhs, const vector<T>& rhs);
+bool operator!=(const vc<T>& lhs, const vc<T>& rhs);
 
 } // 命名空间 my_stl
 
