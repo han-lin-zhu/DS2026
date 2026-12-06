@@ -1,5 +1,6 @@
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <cctype>
 #include <cmath>
@@ -7,15 +8,9 @@
 using namespace std;
 using namespace my_stl;
 
-void solve() {
-    ifstream fin("exp/exp1/data/expressions.txt");
-    if (!fin) {
-        cout << "error: 无法打开输入文件" << endl;
-        return;
-    }
-
+void solve(istream& input) {
     string line;
-    while (getline(fin, line)) {
+    while (getline(input, line)) {
         vc<double> stak_math;
         vc<char> stak_fu;
         int len = line.length();
@@ -230,14 +225,37 @@ void solve() {
     }
 }
 
-signed main() {
+int main(int argc, char* argv[]) {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
     cout.tie(nullptr);
-    int tt = 1;
-    //cin>>tt;
-    while (tt--) {
-        solve();
+    if (argc > 2) {
+        cerr << "用法: " << argv[0] << " [输入文件路径|-]" << endl;
+        return 1;
+    }
+    if (argc == 2) {
+        if (string(argv[1]) == "-") {
+            solve(cin);
+        } else {
+            ifstream input(argv[1]);
+            if (!input) {
+                cerr << "error: 无法打开输入文件" << endl;
+                return 1;
+            }
+            solve(input);
+        }
+    } else {
+        // 直接运行即可演示，不依赖本地数据文件。
+        istringstream demo(
+            "2 + 3 * (4 - 1)\n"
+            "8 / 4 / 2\n"
+            "10.5 + 0.5\n"
+            "1 / (2 - 2)\n"
+            "(1 + 2\n"
+            "3 +\n"
+            "2 + a\n"
+            "2 * -(3 + 4)\n");
+        solve(demo);
     }
     return 0;
 }

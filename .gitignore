@@ -39,3 +39,7 @@ CMakeCache.txt
 *.rar
 *.log
 *.tmp
+
+# 示例数据及目录占位文件留在本地
+/exp/*/data/
+.gitkeep
