@@ -16,7 +16,8 @@ DS2026/
 │   ├── vector.hpp
 │   ├── priority_queue.hpp
 │   ├── bitmap.hpp
-│   └── huffman.hpp
+│   ├── huffman.hpp
+│   └── sorting.hpp
 └── exp/
     ├── exp1/
     │   ├── main.cpp
@@ -26,7 +27,6 @@ DS2026/
     │   └── report.pdf
     └── exp4/
         ├── main.cpp
-        ├── sorting.hpp
         └── report.pdf
 ```
 
@@ -184,6 +184,8 @@ gap=1: 1 2 3 4 5 6 7 8
 ## exp4 基准与外部排序
 
 `bench [基准数据目录]` 默认读取 `data/exp4/benchmark/`。1 万、10 万、100 万条各有乱序、近乎有序、按工位分段有序三种输入，均测试希尔、快排、归并和堆排序。三组 1 万条输入另外测试直接插入。希尔使用 `2^k - 1` 增量，并与直接插入共用分组插入过程。
+
+排序实现位于 `mystl/sorting.hpp`。实验四通过 `my_stl::sort` 选择内排序算法，通过 `my_stl::shell_sort` 输出逐趟演示。
 
 CSV 输出含比较次数、记录移动次数、3 次耗时的中位数（ms）、额外记录数组的字节数和快排递归的峰值层数。一次完整记录赋值或拷贝计一次移动，一次实际交换计三次。读文件、恢复输入副本、校验记录和打印均在计时区间外，归并缓冲区分配在计时区间内。每次排序后检查绝对误差顺序、编号唯一性以及工位和带符号误差。完整基准和分析见 [实验四报告](exp/exp4/report.pdf)。
 

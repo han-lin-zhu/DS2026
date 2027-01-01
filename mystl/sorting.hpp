@@ -1,13 +1,13 @@
-#ifndef DS2026_EXP4_SORTING_HPP
-#define DS2026_EXP4_SORTING_HPP
+#ifndef MY_STL_SORTING_HPP
+#define MY_STL_SORTING_HPP
 
 #include <algorithm>
 #include <cstdint>
 #include <ostream>
 #include <utility>
-#include "../../mystl/vector.hpp"
+#include "vector.hpp"
 
-namespace exp4 {
+namespace my_stl {
 
 struct Reading {
     std::uint32_t id, station;
@@ -19,7 +19,7 @@ struct Reading {
     }
 };
 
-using Readings = my_stl::vc<Reading>;
+using Readings = vc<Reading>;
 using Size = Readings::size_type;
 
 struct Metrics {
@@ -165,5 +165,5 @@ inline Metrics sort(Readings& data, Algorithm algorithm) {
     return metrics;
 }
 
-} // namespace exp4
+} // namespace my_stl
 #endif

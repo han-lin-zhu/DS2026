@@ -19,10 +19,14 @@
 #include <sys/resource.h>
 #endif
 #include "../../mystl/priority_queue.hpp"
-#include "sorting.hpp"
+#include "../../mystl/sorting.hpp"
 
 using namespace std;
-using namespace exp4;
+using my_stl::Algorithm;
+using my_stl::Metrics;
+using my_stl::Reading;
+using my_stl::Readings;
+using my_stl::Size;
 namespace fs = std::filesystem;
 using Clock = chrono::steady_clock;
 
@@ -210,7 +214,7 @@ Readings read_source(const string& source, const fs::path& target) {
 
 void sort_file(Algorithm algorithm, const string& source, const fs::path& target) {
     auto data = read_source(source, target);
-    sort(data, algorithm);
+    my_stl::sort(data, algorithm);
     TempDirectory temporary(target);
     const auto list = temporary.file("sorted.txt");
     ofstream out(list);
@@ -229,7 +233,7 @@ void demo() {
     istringstream input("8\n1 1 8\n2 2 -1\n3 1 7\n4 2 -2\n5 1 6\n6 2 -3\n7 1 5\n8 2 -4\n");
     auto data = read_all(input);
     Metrics metrics;
-    shell_sort(data, metrics, &cout);
+    my_stl::shell_sort(data, metrics, &cout);
     cout << data.size() << '\n';
     Summary summary(data.size());
     for (const auto& reading : data) {
@@ -270,7 +274,7 @@ void benchmark(const fs::path& directory) {
                 for (double& elapsed : times) {
                     Readings data(original);
                     const auto start = Clock::now();
-                    result = sort(data, algorithms[a]);
+                    result = my_stl::sort(data, algorithms[a]);
                     const auto end = Clock::now();
                     elapsed = chrono::duration<double, milli>(end - start).count();
                     verify_sorted(data, original, positions);
@@ -340,7 +344,7 @@ void external_sort(const fs::path& source, const fs::path& target) {
             while (remaining != 0) {
                 block.resize(min(remaining, run_capacity));
                 for (auto& reading : block) reading = reader.next();
-                sort(block, Algorithm::quick);
+                my_stl::sort(block, Algorithm::quick);
                 const auto path = run_path(runs++);
                 ofstream run(path, ios::binary);
                 run.write(reinterpret_cast<const char*>(block.begin()), block.size() * sizeof(Reading));
