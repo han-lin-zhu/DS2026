@@ -31,8 +31,8 @@ struct Metrics {
         return left < right;
     }
 
-    void write(Reading& destination, const Reading& source) {
-        destination = source;
+    void write(Reading& dst, const Reading& src) {
+        dst = src;
         ++moves;
     }
 
@@ -43,126 +43,120 @@ struct Metrics {
     }
 };
 
-// gap = 1 就是直接插入，两个算法用同一个比较、移动口径。
-inline void insertion_pass(Readings& data, Size gap, Metrics& metrics) {
-    for (Size i = gap; i < data.size(); ++i) {
-        const Reading current = data[i];
-        ++metrics.moves;
-        const auto key = current.key();
+inline void insertion_pass(Readings& a, Size gap, Metrics& cnt) {
+    for (Size i = gap; i < a.size(); ++i) {
+        Reading temp = a[i];
+        ++cnt.moves;
+        auto key = temp.key();
         Size j = i;
-        while (j >= gap && metrics.less(key, data[j - gap].key())) {
-            metrics.write(data[j], data[j - gap]);
+        while (j >= gap && cnt.less(key, a[j - gap].key())) {
+            cnt.write(a[j], a[j - gap]);
             j -= gap;
         }
-        metrics.write(data[j], current);
+        cnt.write(a[j], temp);
     }
 }
 
-inline void shell_sort(Readings& data, Metrics& metrics, std::ostream* trace = nullptr) {
-    if (data.size() < 2) return;
+inline void shell_sort(Readings& a, Metrics& cnt, std::ostream* trace = nullptr) {
+    if (a.size() < 2) return;
     Size gap = 1;
-    while (gap <= (data.size() - 2) / 2) gap = 2 * gap + 1;
+    while (gap <= (a.size() - 2) / 2) gap = 2 * gap + 1; // 1、3、7、15……
     for (; gap != 0; gap /= 2) {
-        insertion_pass(data, gap, metrics);
+        insertion_pass(a, gap, cnt);
         if (trace) {
             *trace << "gap=" << gap << ':';
-            for (const auto& reading : data) *trace << ' ' << reading.key();
+            for (const auto& rec : a) *trace << ' ' << rec.key();
             *trace << '\n';
         }
     }
 }
 
-inline std::uint32_t median_key(std::uint32_t a, std::uint32_t b,
-                               std::uint32_t c, Metrics& metrics) {
-    if (metrics.less(b, a)) std::swap(a, b);
-    if (metrics.less(c, b)) std::swap(b, c);
-    return metrics.less(b, a) ? a : b;
+inline std::uint32_t median_key(std::uint32_t a, std::uint32_t b, std::uint32_t c, Metrics& cnt) {
+    if (cnt.less(b, a)) std::swap(a, b);
+    if (cnt.less(c, b)) std::swap(b, c);
+    return cnt.less(b, a) ? a : b;
 }
 
-inline void quick_sort(Readings& data, Size first, Size last, Metrics& metrics, Size depth) {
-    metrics.stack_frames = std::max(metrics.stack_frames, depth);
-    while (last - first > 1) {
-        const auto pivot = median_key(data[first].key(), data[first + (last - first) / 2].key(),
-                                      data[last - 1].key(), metrics);
-        Size less_end = first, current = first, greater_begin = last;
-        while (current < greater_begin) {
-            const auto key = data[current].key();
-            if (metrics.less(key, pivot)) {
-                metrics.exchange(data[less_end++], data[current++]);
-            } else if (metrics.less(pivot, key)) {
-                metrics.exchange(data[current], data[--greater_begin]);
+inline void quick_sort(Readings& a, Size lo, Size hi, Metrics& cnt, Size depth) {
+    if (depth > cnt.stack_frames) cnt.stack_frames = depth;
+    while (hi - lo > 1) {
+        auto pivot = median_key(a[lo].key(), a[lo + (hi - lo) / 2].key(), a[hi - 1].key(), cnt);
+        Size lt = lo, i = lo, gt = hi;
+        // [lo, lt) 小于 pivot，[lt, i) 等于 pivot，[gt, hi) 大于 pivot。
+        while (i < gt) {
+            auto key = a[i].key();
+            if (cnt.less(key, pivot)) {
+                cnt.exchange(a[lt++], a[i++]);
+            } else if (cnt.less(pivot, key)) {
+                cnt.exchange(a[i], a[--gt]);
             } else {
-                ++current;
+                ++i;
             }
         }
-        // 只递归较短的一段，较长段由本层继续处理。
-        if (less_end - first < last - greater_begin) {
-            if (less_end - first > 1) quick_sort(data, first, less_end, metrics, depth + 1);
-            first = greater_begin;
+        // 递归短的一段，长的一段留在循环里。
+        if (lt - lo < hi - gt) {
+            if (lt - lo > 1) quick_sort(a, lo, lt, cnt, depth + 1);
+            lo = gt;
         } else {
-            if (last - greater_begin > 1)
-                quick_sort(data, greater_begin, last, metrics, depth + 1);
-            last = less_end;
+            if (hi - gt > 1) quick_sort(a, gt, hi, cnt, depth + 1);
+            hi = lt;
         }
     }
 }
 
-inline void merge_sort(Readings& data, Metrics& metrics) {
-    const Size n = data.size();
+inline void merge_sort(Readings& a, Metrics& cnt) {
+    Size n = a.size();
     if (n < 2) return;
-    Readings buffer(n);
-    metrics.buffer_bytes = buffer.capacity() * sizeof(Reading);
-    // 相邻有序段逐层归并，交替使用原数组和缓冲区。
-    for (Size width = 1; width < n; width += std::min(width, n - width)) {
-        for (Size first = 0; first < n;) {
-            const Size mid = first + std::min(width, n - first);
-            const Size last = mid + std::min(width, n - mid);
-            Size left = first, right = mid, output = first;
-            while (left < mid && right < last) {
-                if (metrics.less(data[right].key(), data[left].key()))
-                    metrics.write(buffer[output++], data[right++]);
-                else
-                    metrics.write(buffer[output++], data[left++]);
+    Readings temp(n);
+    cnt.buffer_bytes = temp.capacity() * sizeof(Reading);
+    for (Size len = 1; len < n; len += std::min(len, n - len)) {
+        for (Size lo = 0; lo < n;) {
+            Size mid = lo + std::min(len, n - lo);
+            Size hi = mid + std::min(len, n - mid);
+            Size i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) {
+                if (cnt.less(a[j].key(), a[i].key())) cnt.write(temp[k++], a[j++]);
+                else cnt.write(temp[k++], a[i++]);
             }
-            while (left < mid) metrics.write(buffer[output++], data[left++]);
-            while (right < last) metrics.write(buffer[output++], data[right++]);
-            first = last;
+            while (i < mid) cnt.write(temp[k++], a[i++]);
+            while (j < hi) cnt.write(temp[k++], a[j++]);
+            lo = hi;
         }
-        data.swap(buffer);
+        a.swap(temp); // 下一趟从刚合并好的数组读
     }
 }
 
-inline void sift_down(Readings& data, Size root, Size size, Metrics& metrics) {
-    while (root < size / 2) {
+inline void sift_down(Readings& a, Size root, Size n, Metrics& cnt) {
+    while (root < n / 2) {
         Size child = 2 * root + 1;
-        if (child + 1 < size && metrics.less(data[child].key(), data[child + 1].key()))
-            ++child;
-        if (!metrics.less(data[root].key(), data[child].key())) break;
-        metrics.exchange(data[root], data[child]);
+        if (child + 1 < n && cnt.less(a[child].key(), a[child + 1].key())) ++child;
+        if (!cnt.less(a[root].key(), a[child].key())) break;
+        cnt.exchange(a[root], a[child]);
         root = child;
     }
 }
 
-inline void heap_sort(Readings& data, Metrics& metrics) {
-    for (Size i = data.size() / 2; i > 0; --i) sift_down(data, i - 1, data.size(), metrics);
-    for (Size end = data.size(); end > 1; --end) {
-        metrics.exchange(data[0], data[end - 1]);
-        sift_down(data, 0, end - 1, metrics);
+inline void heap_sort(Readings& a, Metrics& cnt) {
+    Size n = a.size();
+    for (Size i = n / 2; i > 0; --i) sift_down(a, i - 1, n, cnt);
+    for (Size end = n; end > 1; --end) {
+        cnt.exchange(a[0], a[end - 1]);
+        sift_down(a, 0, end - 1, cnt);
     }
 }
 
 enum class Algorithm { shell, quick, merge, heap, insertion };
 
-inline Metrics sort(Readings& data, Algorithm algorithm) {
-    Metrics metrics;
+inline Metrics sort(Readings& a, Algorithm algorithm) {
+    Metrics cnt;
     switch (algorithm) {
-        case Algorithm::shell: shell_sort(data, metrics); break;
-        case Algorithm::quick: quick_sort(data, 0, data.size(), metrics, 1); break;
-        case Algorithm::merge: merge_sort(data, metrics); break;
-        case Algorithm::heap: heap_sort(data, metrics); break;
-        case Algorithm::insertion: insertion_pass(data, 1, metrics); break;
+        case Algorithm::shell: shell_sort(a, cnt); break;
+        case Algorithm::quick: quick_sort(a, 0, a.size(), cnt, 1); break;
+        case Algorithm::merge: merge_sort(a, cnt); break;
+        case Algorithm::heap: heap_sort(a, cnt); break;
+        case Algorithm::insertion: insertion_pass(a, 1, cnt); break;
     }
-    return metrics;
+    return cnt;
 }
 
 } // namespace my_stl

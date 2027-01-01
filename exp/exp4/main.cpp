@@ -22,11 +22,7 @@
 #include "../../mystl/sorting.hpp"
 
 using namespace std;
-using my_stl::Algorithm;
-using my_stl::Metrics;
-using my_stl::Reading;
-using my_stl::Readings;
-using my_stl::Size;
+using namespace my_stl;
 namespace fs = std::filesystem;
 using Clock = chrono::steady_clock;
 
@@ -60,11 +56,11 @@ void check_line_end(string_view line) {
 }
 
 // 编号从 1 开始。返回该编号此前是否已经出现。
-bool mark(my_stl::vc<unsigned char>& seen, uint32_t id) {
-    const Size index = id - 1;
-    auto& byte = seen[index / 8];
-    const auto mask = static_cast<unsigned char>(1u << (index % 8));
-    const bool duplicate = (byte & mask) != 0;
+bool mark(vc<unsigned char>& seen, uint32_t id) {
+    Size i = id - 1;
+    auto& byte = seen[i / 8];
+    auto mask = static_cast<unsigned char>(1u << (i % 8));
+    bool duplicate = (byte & mask) != 0;
     byte |= mask;
     return duplicate;
 }
@@ -75,7 +71,7 @@ class Reader {
     istream& input_;
     string line_;
     Size size_{};
-    my_stl::vc<unsigned char> seen_;
+    vc<unsigned char> seen_;
 public:
     explicit Reader(istream& input) : input_(input) {
         if (!getline(input_, line_)) throw runtime_error("缺少记录数");
@@ -91,13 +87,15 @@ public:
     Reading next() {
         if (!getline(input_, line_)) throw runtime_error("记录少于表头计数或读取失败");
         string_view line(line_);
-        Reading reading{read_number<uint32_t>(line), read_number<uint32_t>(line),
-                        read_number<int32_t>(line)};
+        Reading rec;
+        rec.id = read_number<uint32_t>(line);
+        rec.station = read_number<uint32_t>(line);
+        rec.error = read_number<int32_t>(line);
         check_line_end(line);
-        if (reading.id < 1 || reading.id > size_ || reading.station < 1 || reading.station > 64)
+        if (rec.id < 1 || rec.id > size_ || rec.station < 1 || rec.station > 64)
             throw runtime_error("编号或工位超出范围");
-        if (mark(seen_, reading.id)) throw runtime_error("记录编号重复");
-        return reading;
+        if (mark(seen_, rec.id)) throw runtime_error("记录编号重复");
+        return rec;
     }
 
     void finish() {
@@ -112,7 +110,7 @@ public:
 Readings read_all(istream& input) {
     Reader reader(input);
     Readings data(reader.size());
-    for (auto& reading : data) reading = reader.next();
+    for (auto& rec : data) rec = reader.next();
     reader.finish();
     return data;
 }
@@ -123,40 +121,39 @@ ifstream open_input(const fs::path& path, ios::openmode mode = ios::in) {
     return input;
 }
 
-// 有序流的秩从 1 开始。用整数计算 ceil(n * p / 100)。
 class Summary {
-    array<uint64_t, 3> ranks_{};
-    array<uint32_t, 3> quantiles_{};
-    uint64_t position_ = 0, out_ = 0;
-    uint32_t maximum_ = 0;
+    uint64_t rank[3]{};
+    uint32_t q[3]{};
+    uint64_t pos = 0, out_cnt = 0;
+    uint32_t max_err = 0;
 public:
     explicit Summary(Size n) {
-        constexpr array<int, 3> percentages{50, 95, 99};
-        for (Size i = 0; i < ranks_.size(); ++i)
-            ranks_[i] = (uint64_t(n) * percentages[i] + 99) / 100;
+        int p[] = {50, 95, 99};
+        for (int i = 0; i < 3; ++i) {
+            rank[i] = (uint64_t(n) * p[i] + 99) / 100; // 向上取整，下标从 1 算
+        }
     }
 
-    void add(const Reading& reading) {
-        const auto key = reading.key();
-        if (key < maximum_) throw runtime_error("绝对误差未升序");
-        ++position_;
-        for (Size i = 0; i < ranks_.size(); ++i)
-            if (position_ == ranks_[i]) quantiles_[i] = key;
-        maximum_ = key;
-        out_ += key > 100;
+    void add(const Reading& rec) {
+        auto key = rec.key();
+        if (key < max_err) throw runtime_error("绝对误差未升序");
+        ++pos;
+        for (int i = 0; i < 3; ++i)
+            if (pos == rank[i]) q[i] = key;
+        max_err = key;
+        if (key > 100) ++out_cnt;
     }
 
-    void print(ostream& out) const {
-        out << "P50=" << quantiles_[0] << " P95=" << quantiles_[1]
-            << " P99=" << quantiles_[2] << " MAX=" << maximum_ << " OUT=" << out_ << '\n';
+    void print() const {
+        cout << "P50=" << q[0] << " P95=" << q[1] << " P99=" << q[2]
+             << " MAX=" << max_err << " OUT=" << out_cnt << '\n';
     }
 };
 
-void write_reading(ostream& out, const Reading& reading) {
-    out << reading.id << ' ' << reading.station << ' ' << reading.error << '\n';
+void write_reading(ostream& out, const Reading& rec) {
+    out << rec.id << ' ' << rec.station << ' ' << rec.error << '\n';
 }
 
-// 临时文件与目标位于同一文件系统，写完才发布清单。
 class TempDirectory {
     fs::path directory_;
 public:
@@ -212,48 +209,47 @@ Readings read_source(const string& source, const fs::path& target) {
     return read_all(input);
 }
 
+Summary write_list(ostream& out, const Readings& data) {
+    Summary stats(data.size());
+    out << data.size() << '\n';
+    for (const auto& rec : data) {
+        stats.add(rec);
+        write_reading(out, rec);
+    }
+    return stats;
+}
+
 void sort_file(Algorithm algorithm, const string& source, const fs::path& target) {
-    auto data = read_source(source, target);
+    Readings data = read_source(source, target);
     my_stl::sort(data, algorithm);
-    TempDirectory temporary(target);
-    const auto list = temporary.file("sorted.txt");
+    TempDirectory tmp(target);
+    auto list = tmp.file("sorted.txt");
     ofstream out(list);
     if (!out) throw runtime_error("无法打开清单输出");
-    Summary summary(data.size());
-    out << data.size() << '\n';
-    for (const auto& reading : data) {
-        summary.add(reading);
-        write_reading(out, reading);
-    }
+    Summary stats = write_list(out, data);
     publish(out, list, target);
-    summary.print(cout);
+    stats.print();
 }
 
 void demo() {
     istringstream input("8\n1 1 8\n2 2 -1\n3 1 7\n4 2 -2\n5 1 6\n6 2 -3\n7 1 5\n8 2 -4\n");
-    auto data = read_all(input);
-    Metrics metrics;
-    my_stl::shell_sort(data, metrics, &cout);
-    cout << data.size() << '\n';
-    Summary summary(data.size());
-    for (const auto& reading : data) {
-        summary.add(reading);
-        write_reading(cout, reading);
-    }
-    summary.print(cout);
+    Readings data = read_all(input);
+    Metrics cnt;
+    my_stl::shell_sort(data, cnt, &cout);
+    write_list(cout, data).print();
 }
 
 void verify_sorted(const Readings& data, const Readings& original,
-                   const my_stl::vc<Size>& positions) {
+                   const vc<Size>& pos) {
     Summary order(data.size());
-    my_stl::vc<unsigned char> seen(bitmap_bytes(data.size()), 0);
-    for (const auto& reading : data) {
-        if (reading.id < 1 || reading.id > data.size() || mark(seen, reading.id))
+    vc<unsigned char> seen(bitmap_bytes(data.size()), 0);
+    for (const auto& rec : data) {
+        if (rec.id < 1 || rec.id > data.size() || mark(seen, rec.id))
             throw runtime_error("排序后编号有误");
-        const auto& before = original[positions[reading.id - 1]];
-        if (before.station != reading.station || before.error != reading.error)
+        const auto& before = original[pos[rec.id - 1]];
+        if (before.station != rec.station || before.error != rec.error)
             throw runtime_error("排序后记录字段有误");
-        order.add(reading);
+        order.add(rec);
     }
 }
 
@@ -265,25 +261,25 @@ void benchmark(const fs::path& directory) {
             auto input = open_input(path);
             const auto original = read_all(input);
             if (original.size() != n) throw runtime_error("基准文件记录数与名称不符");
-            my_stl::vc<Size> positions(n);
-            for (Size i = 0; i < n; ++i) positions[original[i].id - 1] = i;
+            vc<Size> pos(n);
+            for (Size i = 0; i < n; ++i) pos[original[i].id - 1] = i;
             const Size limit = n == 10000 ? algorithms.size() : algorithms.size() - 1;
             for (Size a = 0; a < limit; ++a) {
-                Metrics result;
+                Metrics cnt;
                 array<double, 3> times{};
                 for (double& elapsed : times) {
                     Readings data(original);
                     const auto start = Clock::now();
-                    result = my_stl::sort(data, algorithms[a]);
+                    cnt = my_stl::sort(data, algorithms[a]);
                     const auto end = Clock::now();
                     elapsed = chrono::duration<double, milli>(end - start).count();
-                    verify_sorted(data, original, positions);
+                    verify_sorted(data, original, pos);
                 }
                 std::sort(times.begin(), times.end());
                 cout << n << ',' << order << ',' << algorithm_names[a] << ','
-                     << result.comparisons << ',' << result.moves << ','
+                     << cnt.comparisons << ',' << cnt.moves << ','
                      << fixed << setprecision(3) << times[1] << ','
-                     << result.buffer_bytes << ',' << result.stack_frames << '\n';
+                     << cnt.buffer_bytes << ',' << cnt.stack_frames << '\n';
             }
         }
     }
@@ -298,10 +294,10 @@ struct Candidate {
     }
 };
 
-void feed_run(ifstream& run, Size index, my_stl::min_priority_queue<Candidate>& heap) {
+void feed_run(ifstream& run, Size i, min_priority_queue<Candidate>& heap) {
     Reading reading{};
     if (run.read(reinterpret_cast<char*>(&reading), sizeof reading)) {
-        heap.push({reading, index});
+        heap.push({reading, i});
     } else if (run.bad() || !run.eof() || run.gcount() != 0) {
         throw runtime_error("临时分段读取失败");
     }
@@ -332,8 +328,9 @@ void external_sort(const fs::path& source, const fs::path& target) {
     uintmax_t disk_bytes = 0;
     Summary summary(0);
     {
-        TempDirectory temporary(target);
-        const auto run_path = [&](Size i) { return temporary.file(to_string(i) + ".bin"); };
+        TempDirectory tmp(target);
+        auto run_path = [&](Size i) { return tmp.file(to_string(i) + ".bin"); };
+        // 每次读一个块，快排后写到盘上。
         {
             auto input = open_input(source);
             require_distinct_paths(source, target);
@@ -355,19 +352,19 @@ void external_sort(const fs::path& source, const fs::path& target) {
             }
             reader.finish();
         }
-        my_stl::vc<ifstream> inputs(runs);
-        my_stl::min_priority_queue<Candidate> heap;
+        vc<ifstream> inputs(runs);
+        min_priority_queue<Candidate> heap;
         for (Size i = 0; i < runs; ++i) {
             inputs[i] = open_input(run_path(i), ios::binary);
             feed_run(inputs[i], i, heap);
         }
-        const auto list = temporary.file("sorted.txt");
+        auto list = tmp.file("sorted.txt");
         ofstream out(list);
         if (!out) throw runtime_error("无法打开清单输出");
         summary = Summary(n);
         out << n << '\n';
         Size written = 0;
-        while (!heap.empty()) {
+        while (!heap.empty()) { // 出队后只补同一段的下一条
             const auto next = heap.pop();
             summary.add(next.reading);
             write_reading(out, next.reading);
@@ -378,7 +375,7 @@ void external_sort(const fs::path& source, const fs::path& target) {
         publish(out, list, target);
     }
     const auto end = Clock::now();
-    summary.print(cout);
+    summary.print();
     cout << "runs=" << runs << " temp_bytes=" << disk_bytes
          << " peak_rss_bytes=" << peak_memory_bytes()
          << " elapsed_ms=" << fixed << setprecision(3)
