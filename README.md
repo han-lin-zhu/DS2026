@@ -1,6 +1,6 @@
 # 算法与数据结构课程实验（DS2026）
 
-使用 C++17，自编数据结构位于 `mystl/`。当前已提交 exp1 表达式计算器、exp2 Huffman 文本编解码的源码及实验报告；exp3、exp4 尚未提交。
+使用 C++17，自编数据结构位于 `mystl/`。已提交 exp1 表达式计算器、exp2 Huffman 文本编解码和 exp4 百万条计量检测记录排序的源码及实验报告。exp3 待提交。
 
 ## 目录结构
 
@@ -8,6 +8,10 @@
 DS2026/
 ├── README.md
 ├── .gitignore
+├── data/
+│   ├── exp1/
+│   ├── exp2/
+│   └── exp4/
 ├── mystl/
 │   ├── vector.hpp
 │   ├── priority_queue.hpp
@@ -17,12 +21,16 @@ DS2026/
     ├── exp1/
     │   ├── main.cpp
     │   └── report.pdf
-    └── exp2/
+    ├── exp2/
+    │   ├── main.cpp
+    │   └── report.pdf
+    └── exp4/
         ├── main.cpp
+        ├── sorting.hpp
         └── report.pdf
 ```
 
-程序仅提交源码，IDE 配置、项目文件、编译产物、示例数据、运行输出及临时分段保留在本地。
+仓库保留源码、实验报告、课程演示数据和参考统计。输入文件统一放在根目录的 `data/expN/`，[数据目录说明](data/README.md)列出了课程压缩包的路径对应关系。大规模输入、IDE 配置、编译产物、运行输出及临时分段保留在本地。
 
 ## 编译与运行 exp1
 
@@ -47,10 +55,11 @@ g++ -std=c++17 -Wall -Wextra -pedantic exp/exp1/main.cpp -o build/exp1
 
 入口为 `exp/exp1/main.cpp`，无参数运行即可演示内置小样例，无需额外数据文件。
 
-自定义输入：在本地 `exp/exp1/data/expressions.txt` 中每行写一个表达式，然后运行以下命令，无需重新编译。该数据文件由使用者自行准备，保留在本地，不上传 Git。
+课程样例位于 `data/exp1/expressions.txt`，每行一个表达式。可以使用 `--data` 读取仓库样例，也可以直接传入任意输入文件路径。
 
 ```powershell
-./build/exp1.exe exp/exp1/data/expressions.txt
+./build/exp1.exe --data
+./build/exp1.exe data/exp1/expressions.txt
 ```
 
 也可传入其他输入文件路径，或用 `./build/exp1.exe -` 从标准输入逐行读取，Windows 下以 Ctrl+Z 后回车结束输入，Linux/macOS 下以 Ctrl+D 结束。Linux/macOS 命令中的可执行文件路径改为 `./build/exp1`。
@@ -110,11 +119,12 @@ c 1 10
 回验：通过
 ```
 
-课程示例数据包在本地解压后，将其中 `exp/exp2/data/` 合并到本仓库的同名目录。数据不上传 Git。文件按 UTF-8 保存，无行数表头；也可自行准备多行英文正文。
+课程示例位于 `data/exp2/`。`--data` 读取其中的 `training_letters.txt`；也可以传入其他 UTF-8 英文正文文件，无需行数表头。
 
 ```powershell
-./build/exp2.exe exp/exp2/data/training_letters.txt
-./build/exp2.exe exp/exp2/data/tiny_aaabbc.txt
+./build/exp2.exe --data
+./build/exp2.exe data/exp2/training_letters.txt
+./build/exp2.exe data/exp2/tiny_aaabbc.txt
 ./build/exp2.exe -
 ```
 
@@ -129,6 +139,60 @@ c 1 10
 `my_stl::huffman_tree` 使用自编动态数组保存二叉树结点；自编完全二叉小根堆每次取出两个最小权重结点，合并后重新入堆。同权重按结点下标排序，保证输出可复现。码字由叶结点沿双亲回溯生成，缓存后逐字母写入自编位图；解码从树根按位遍历，到达叶子即输出字母并返回根。没有使用标准库容器、堆算法或优先级队列替代核心实现。
 
 空输入输出空码表、0 位和空文本；单一字母的码字约定为 `0`。位图按每字节 8 位打包，记录有效位数以排除末字节补零。程序当前在同一次运行中完成编解码，没有保存可独立解码的压缩文件；输出位串本身是便于观察的文本。119 字节仅为训练正文的位图有效负载，不含码表、容器预留容量等开销，不能直接当作压缩文件大小。
+
+## 编译与运行 exp4
+
+小样与参考统计已放在 `data/exp4/`。运行基准或外部排序前，将课程数据包中 `exp/exp4/data/` 下的 `benchmark/` 和 `external/` 合并到 `data/exp4/`。所有命令从仓库根目录执行。
+
+Windows PowerShell
+
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic -finput-charset=UTF-8 -fexec-charset=UTF-8 exp/exp4/main.cpp -o build/exp4.exe
+./build/exp4.exe
+./build/exp4.exe sort shell data/exp4/readings_demo.txt build/sorted.txt
+./build/exp4.exe sort quick data/exp4/benchmark/random_1000000.txt build/sorted-million.txt
+./build/exp4.exe bench > build/exp4-benchmark.csv
+```
+
+Linux / macOS
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic exp/exp4/main.cpp -o build/exp4
+./build/exp4
+./build/exp4 sort shell data/exp4/readings_demo.txt build/sorted.txt
+./build/exp4 sort quick data/exp4/benchmark/random_1000000.txt build/sorted-million.txt
+./build/exp4 bench > build/exp4-benchmark.csv
+```
+
+无参数运行使用内置的 8 条记录，打印希尔排序各趟、排序清单和统计量，无需解压数据。
+
+```text
+gap=7: 4 1 7 2 6 3 5 8
+gap=3: 2 1 3 4 6 7 5 8
+gap=1: 1 2 3 4 5 6 7 8
+```
+
+文件排序入口为 `sort <shell|quick|merge|heap|insertion> <输入文件|-> <输出文件>`。输入为 `-` 时从标准输入读取。输入和清单都使用 UTF-8 文本，首行是记录数，随后每行依次为编号、工位、带符号的整数误差（μm）。编号在 1 到记录数之间且唯一，工位在 1 到 64 之间。程序按绝对误差升序导出全部原始字段，同键记录可按任意相对顺序。统计量单独打印。分位数使用从 1 开始的第 `ceil(p × n)` 项，绝对误差严格大于 100 μm 才计入 `OUT`。空清单的五个统计量均为 0。
+
+| 课程输入 | P50 | P95 | P99 | MAX | OUT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 条小样 | 4 | 8 | 8 | 8 | 0 |
+| 100 万条基准 | 41 | 115 | 156 | 1332 | 88122 |
+
+## exp4 基准与外部排序
+
+`bench [基准数据目录]` 默认读取 `data/exp4/benchmark/`。1 万、10 万、100 万条各有乱序、近乎有序、按工位分段有序三种输入，均测试希尔、快排、归并和堆排序。三组 1 万条输入另外测试直接插入。希尔使用 `2^k - 1` 增量，并与直接插入共用分组插入过程。
+
+CSV 输出含比较次数、记录移动次数、3 次耗时的中位数（ms）、额外记录数组的字节数和快排递归的峰值层数。一次完整记录赋值或拷贝计一次移动，一次实际交换计三次。读文件、恢复输入副本、校验记录和打印均在计时区间外，归并缓冲区分配在计时区间内。每次排序后检查绝对误差顺序、编号唯一性以及工位和带符号误差。完整基准和分析见 [实验四报告](exp/exp4/report.pdf)。
+
+```powershell
+./build/exp4.exe external data/exp4/external/arrival_1000000.txt build/arrival-sorted-1m.txt
+./build/exp4.exe external data/exp4/external/arrival_10000000.txt build/arrival-sorted-10m.txt
+```
+
+Linux / macOS 将命令中的可执行文件改为 `./build/exp4`。外部排序每段最多 100,000 条，用自编小根优先队列归并，每段在堆中最多保留一条候选记录。程序报告分段数、分段文件总字节数、进程峰值工作集（Windows）或峰值常驻内存（Linux / macOS）和端到端耗时。输出目录需预先存在，并留出临时分段和最终清单所需的磁盘空间。
 
 ## 自编库实现及验证入口
 
@@ -148,4 +212,4 @@ exp2 的默认样例和上述文件/标准输入入口验证以下实现：
 
 ## 后续提交
 
-exp3、exp4 的入口、数据路径和报告将在对应实验完成后补充。
+exp3 的入口、数据路径和报告将在实验完成后补充。

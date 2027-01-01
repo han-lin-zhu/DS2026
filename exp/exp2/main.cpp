@@ -54,15 +54,17 @@ int main(int argc, char* argv[]) {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
     if (argc > 2) {
-        cerr << "用法: " << argv[0] << " [输入文件路径|-]\n";
+        cerr << "用法: " << argv[0] << " [输入文件路径|--data|-]\n";
         return 1;
     }
     try {
         if (argc == 2) {
-            if (string(argv[1]) == "-") {
+            const string source = argv[1];
+            if (source == "-") {
                 solve(cin);
             } else {
-                ifstream input(argv[1]);
+                const string path = source == "--data" ? "data/exp2/training_letters.txt" : source;
+                ifstream input(path);
                 if (!input) {
                     cerr << "error: 无法打开输入文件\n";
                     return 1;

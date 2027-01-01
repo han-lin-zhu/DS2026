@@ -1,0 +1,5 @@
+/vector_demo.exe
+
+# 大规模输入从课程数据包中解压，演示数据及参考统计随仓库提交。
+/exp4/benchmark/*.txt
+/exp4/external/arrival_*.txt

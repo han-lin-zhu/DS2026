@@ -230,14 +230,16 @@ int main(int argc, char* argv[]) {
     cin.tie(nullptr);
     cout.tie(nullptr);
     if (argc > 2) {
-        cerr << "用法: " << argv[0] << " [输入文件路径|-]" << endl;
+        cerr << "用法: " << argv[0] << " [输入文件路径|--data|-]" << endl;
         return 1;
     }
     if (argc == 2) {
-        if (string(argv[1]) == "-") {
+        const string source = argv[1];
+        if (source == "-") {
             solve(cin);
         } else {
-            ifstream input(argv[1]);
+            const string path = source == "--data" ? "data/exp1/expressions.txt" : source;
+            ifstream input(path);
             if (!input) {
                 cerr << "error: 无法打开输入文件" << endl;
                 return 1;
